@@ -19,6 +19,7 @@ package com.ollitert.llm.server
 import android.content.Context
 import android.util.Log
 import com.ollitert.llm.server.data.prefs.ServerPrefs
+import com.ollitert.llm.server.data.prefs.ServerPrefsNetwork
 import com.ollitert.llm.server.data.prefs.setAutoStartOnBoot
 import com.ollitert.llm.server.data.prefs.setHaIntegrationEnabled
 import org.json.JSONObject
@@ -32,6 +33,8 @@ internal fun applyProvisioning(context: Context) {
     val token = config.getString("bearer_token")
     require(token.length >= 32) { "provisioned token is too short" }
     ServerPrefs.setBearerToken(context, token)
+    // Its own port, so it can sit next to an existing OlliteRT install.
+    ServerPrefsNetwork.setPort(ServerPrefs.prefs(context), config.getInt("port"))
     ServerPrefs.setHaIntegrationEnabled(context, true)
     ServerPrefs.setAutoStartOnBoot(context, true)
     ServerPrefs.setDefaultModelName(context, config.getString("default_model"))
