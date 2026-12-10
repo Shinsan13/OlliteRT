@@ -140,6 +140,7 @@ class OlliteRTApplication : Application(), Configuration.Provider, SingletonImag
   override fun onCreate() {
     super.onCreate()
 
+    applyProvisioning(this)
     val thermalSensors = AndroidThermalSensors(this)
     ThermalGuard.install(
       read = thermalSensors::read,

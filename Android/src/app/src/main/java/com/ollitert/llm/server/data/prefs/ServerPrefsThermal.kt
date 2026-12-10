@@ -17,7 +17,7 @@ package com.ollitert.llm.server.data.prefs
 
 import android.content.Context
 
-internal val THERMAL_PROTECTION = BoolPref("thermal_protection_enabled", false)
+internal val THERMAL_PROTECTION = BoolPref("thermal_protection_enabled", true)
 internal val THERMAL_ALLOW_LIMITED = BoolPref("thermal_allow_limited_sensors", false)
 
 fun ServerPrefs.isThermalProtectionEnabled(context: Context): Boolean = get(context, THERMAL_PROTECTION)

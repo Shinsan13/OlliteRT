@@ -16,6 +16,7 @@
 
 package com.ollitert.llm.server.service
 
+import com.ollitert.llm.server.data.prefs.isAutoStartOnBoot
 import com.ollitert.llm.server.common.ServerMetrics
 import com.ollitert.llm.server.service.http.*
 import com.ollitert.llm.server.service.inference.*
@@ -195,6 +196,10 @@ class ServerService : Service() {
       return START_NOT_STICKY
     }
 
+    // Private build: after a system kill Android redelivers no intent. Reload the default model, a few times at most.
+    @Suppress("NAME_SHADOWING")
+    val intent = intent ?: recoveryIntent()
+
     // Handle stop action from notification
     if (intent?.action == ACTION_STOP) {
       stopSelf()
@@ -373,6 +378,25 @@ class ServerService : Service() {
     }
 
     return START_STICKY
+  }
+
+  /** A start intent for the default model, or null when automatic recovery is not safe. */
+  private fun recoveryIntent(): Intent? {
+    if (!ServerPrefs.isAutoStartOnBoot(this)) return null
+    val model = ServerPrefs.getDefaultModelName(this)?.takeIf { it.isNotBlank() } ?: return null
+    // Only a battery-unrestricted app may start a foreground service from the background.
+    val power = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+    if (!power.isIgnoringBatteryOptimizations(packageName)) return null
+    val history = getSharedPreferences("recovery", Context.MODE_PRIVATE)
+    val now = System.currentTimeMillis()
+    val recent = history.getString("starts", "").orEmpty().split(',')
+      .mapNotNull { it.toLongOrNull() }.filter { now - it < 600_000 }
+    if (recent.size >= 3) return null
+    history.edit().putString("starts", (recent + now).joinToString(",")).commit()
+    return Intent(this, ServerService::class.java)
+      .putExtra(EXTRA_PORT, ServerPrefs.getPort(this))
+      .putExtra(EXTRA_MODEL_NAME, model)
+      .putExtra(EXTRA_START_SOURCE, SOURCE_BOOT)
   }
 
   /** Acquires CPU + WiFi wake locks for 24/7 server operation. */
