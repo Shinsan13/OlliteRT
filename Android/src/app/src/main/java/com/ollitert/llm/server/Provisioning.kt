@@ -22,26 +22,38 @@ import com.ollitert.llm.server.data.prefs.ServerPrefs
 import com.ollitert.llm.server.data.prefs.ServerPrefsNetwork
 import com.ollitert.llm.server.data.prefs.setAutoStartOnBoot
 import com.ollitert.llm.server.data.prefs.setHaIntegrationEnabled
+import com.ollitert.llm.server.service.http.PinnedKey
 import org.json.JSONObject
 
-/** Applies assets/provision.json once, so a freshly installed private build already has its API key. */
+/**
+ * Reads assets/provision.json, added to private builds at signing time. It holds no usable secret: only the
+ * SHA-256 of the API key, which is re-read on every start, and first-run settings applied once.
+ */
 internal fun applyProvisioning(context: Context) {
-  val marker = java.io.File(context.noBackupFilesDir, "provisioned")
-  if (marker.exists()) return
+  val text = try {
+    context.assets.open("provision.json").bufferedReader().use { it.readText() }
+  } catch (_: java.io.FileNotFoundException) {
+    return // Not a provisioned build.
+  } catch (e: Exception) {
+    Log.e("OlliteRT.Provision", "Provisioning asset unreadable; API stays locked", e)
+    PinnedKey.sha256 = "unreadable"
+    return
+  }
   try {
-    val config = JSONObject(context.assets.open("provision.json").bufferedReader().use { it.readText() })
-    val token = config.getString("bearer_token")
-    require(token.length >= 32) { "provisioned token is too short" }
-    ServerPrefs.setBearerToken(context, token)
+    val config = JSONObject(text)
+    val digest = config.getString("api_key_sha256")
+    require(Regex("[0-9a-f]{64}").matches(digest)) { "api_key_sha256 must be 64 hex characters" }
+    PinnedKey.sha256 = digest
+    val marker = java.io.File(context.noBackupFilesDir, "provisioned")
+    if (marker.exists()) return
     // Its own port, so it can sit next to an existing OlliteRT install.
     ServerPrefsNetwork.savePort(ServerPrefs.prefs(context), config.getInt("port"))
     ServerPrefs.setHaIntegrationEnabled(context, true)
     ServerPrefs.setAutoStartOnBoot(context, true)
     ServerPrefs.setDefaultModelName(context, config.getString("default_model"))
     marker.createNewFile()
-  } catch (_: java.io.FileNotFoundException) {
-    // Not a provisioned build.
   } catch (e: Exception) {
     Log.e("OlliteRT.Provision", "Provisioning failed", e)
+    if (PinnedKey.sha256 == null) PinnedKey.sha256 = "invalid"
   }
 }

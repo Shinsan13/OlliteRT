@@ -119,11 +119,16 @@ suspend fun requireAuth(call: ApplicationCall, serviceContext: Context): Boolean
 }
 
 private suspend fun requireAuthToken(call: ApplicationCall, expected: String): Boolean {
-  if (expected.isBlank()) return true
+  val pinned = expected.isBlank() && PinnedKey.sha256 != null
+  if (expected.isBlank() && !pinned) return true
   val header = call.request.headers["Authorization"] ?: ""
-  if (BridgeUtils.isBearerAuthorized(expected, header)) return true
   val apiKey = call.request.headers["x-api-key"] ?: ""
-  if (BridgeUtils.isApiKeyAuthorized(expected, apiKey)) return true
+  if (pinned) {
+    if (PinnedKey.matches(header, apiKey)) return true
+  } else {
+    if (BridgeUtils.isBearerAuthorized(expected, header)) return true
+    if (BridgeUtils.isApiKeyAuthorized(expected, apiKey)) return true
+  }
   // /v1/messages* must fail with the Anthropic envelope — Anthropic SDKs reject
   // the OpenAI error shape (see RouteResolver.isAnthropicApiPath).
   call.respondHttpResponse(
