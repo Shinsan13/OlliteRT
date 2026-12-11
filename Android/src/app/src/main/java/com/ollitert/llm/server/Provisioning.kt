@@ -34,7 +34,7 @@ internal fun applyProvisioning(context: Context) {
     require(token.length >= 32) { "provisioned token is too short" }
     ServerPrefs.setBearerToken(context, token)
     // Its own port, so it can sit next to an existing OlliteRT install.
-    ServerPrefsNetwork.setPort(ServerPrefs.prefs(context), config.getInt("port"))
+    ServerPrefsNetwork.savePort(ServerPrefs.prefs(context), config.getInt("port"))
     ServerPrefs.setHaIntegrationEnabled(context, true)
     ServerPrefs.setAutoStartOnBoot(context, true)
     ServerPrefs.setDefaultModelName(context, config.getString("default_model"))
