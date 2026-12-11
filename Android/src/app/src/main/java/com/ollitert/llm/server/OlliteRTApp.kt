@@ -58,6 +58,7 @@ import com.ollitert.llm.server.ui.navigation.OlliteRTNavHost
 import com.ollitert.llm.server.ui.navigation.OlliteRTTab
 import com.ollitert.llm.server.ui.navigation.OlliteRTTopBar
 import com.ollitert.llm.server.ui.server.ServerViewModel
+import com.ollitert.llm.server.service.http.PinnedKey
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -79,7 +80,9 @@ fun OlliteRTApp(
   // Onboarding flag loads asynchronously from DataStore — wait for it before
   // choosing the start destination so first-run users never skip onboarding.
   val onboardingCompleted by modelManagerViewModel.onboardingCompleted.collectAsStateWithLifecycle()
-  val startDestination: OlliteRTRoute = if (onboardingCompleted == true) {
+  // Provisioned private builds set themselves up (ProvisionedFirstRun) instead of showing onboarding.
+  val provisioned = PinnedKey.sha256 != null
+  val startDestination: OlliteRTRoute = if (onboardingCompleted == true || provisioned) {
     OlliteRTRoute.Models
   } else {
     OlliteRTRoute.GettingStarted
@@ -90,8 +93,9 @@ fun OlliteRTApp(
   // Guarded by a ViewModel flag: LaunchedEffect re-runs would restart a server the
   // user deliberately stopped (e.g. after rotation).
   val context = LocalContext.current
+  if (provisioned) ProvisionedFirstRun(modelManagerViewModel, serverViewModel)
   LaunchedEffect(Unit) {
-    if (serverViewModel.hasAttemptedLaunchAutoStart) return@LaunchedEffect
+    if (provisioned || serverViewModel.hasAttemptedLaunchAutoStart) return@LaunchedEffect
     serverViewModel.markLaunchAutoStartAttempted()
     val onboarded = modelManagerViewModel.onboardingCompleted.filterNotNull().first()
     if (onboarded) {
